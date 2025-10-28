@@ -1,92 +1,87 @@
+import { useEffect, useState } from 'react'
+import { api } from '../lib/api'
 import Badge from '../components/Badge'
-import { Card, Title, Purple } from '../components/Section'
-
-const deals = [
-  {p:'iPhone 15 Pro 256GB', tag:'Apple', saved:'₹1,099', best:'₹1,049 (Apple)', delta:'Better', diff:'₹50'},
-  {p:'MacBook Air M3', tag:'BestBuy', saved:'₹999', best:'₹949 (BestBuy)', delta:'Drop', diff:'₹50'},
-  {p:'Sony WH-1000XM5', tag:'Walmart', saved:'₹299', best:'₹299 (Walmart)', delta:'Stable', diff:'₹0'},
-  {p:'iPad Air (M2)', tag:'Target', saved:'₹569', best:'₹549 (Target)', delta:'Better', diff:'₹20'},
-  {p:'Samsung Galaxy S24 Ultra', tag:'Amazon', saved:'₹1,199', best:'₹1,199 (Amazon)', delta:'Stable', diff:'₹0'},
-  {p:'NVIDIA RTX 4070', tag:'Newegg', saved:'₹549', best:'₹519 (Newegg)', delta:'Drop', diff:'₹30'},
-]
+import { Card } from '../components/Section'
 
 export default function SavedDeals(){
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [product, setProduct] = useState('')
+  const [savedPrice, setSavedPrice] = useState('')
+  const [msg, setMsg] = useState('')
+
+  async function load(){
+    setLoading(true)
+    try{
+      const { data } = await api.get('/user/deals')
+      setItems(data || [])
+    }catch{ setItems([]) }
+    finally{ setLoading(false) }
+  }
+
+  useEffect(()=>{ load() }, [])
+
+  async function addDeal(){
+    setMsg('')
+    if(!product || !savedPrice){ setMsg('Enter product and price'); return }
+    const priceNum = Number(String(savedPrice).replace(/[^0-9.]/g,''))
+    await api.post('/user/deals', { productName: product, savedPrice: priceNum })
+    setProduct('')
+    setSavedPrice('')
+    await load()
+  }
+
+  async function removeDeal(id){
+    await api.delete(`/user/deals/${id}`)
+    await load()
+  }
+
   return (
-    <>
+    <main className="container-page py-6 space-y-6">
       <Card>
-        <div className="flex items-center gap-2">
-          <div className="text-lg font-semibold">Saved Deals</div>
-          <Badge color="outline">12 Saved</Badge>
-          <div className="ml-auto flex gap-2">
-            <div className="input w-64">Search saved deals</div>
-            <Badge color="outline">Best price</Badge>
-            <Badge color="outline">Only in stock</Badge>
+        <div className="flex items-center gap-2 w-full">
+          <div className="text-lg font-semibold">Wishlist</div>
+          <div className="text-xs text-slate-400">{loading ? 'Loading…' : `${items.length} saved`}</div>
+          <div className="ml-auto flex gap-2 items-center">
+            <input className="input w-56" placeholder="Product name" value={product} onChange={e=>setProduct(e.target.value)} />
+            <input className="input w-40" placeholder="Saved price (₹)" value={savedPrice} onChange={e=>setSavedPrice(e.target.value)} />
+            <button className="btn-ghost" onClick={addDeal}>Add</button>
           </div>
         </div>
-      </Card>
-
-      <Card className="space-y-4">
-        <Title>Quick Filters</Title>
-        <div className="grid md:grid-cols-2 gap-4">
-          <Purple className="p-4">
-            <div className="flex items-center gap-3 flex-wrap">
-              <div className="input">Under $500</div>
-              {['Amazon','BestBuy','Walmart'].map(s=> <Badge key={s} color="brand" className="text-white">{s}</Badge>)}
-            </div>
-          </Purple>
-          <Purple className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="font-medium">Link to Alerts</div>
-                <div className="text-xs text-white/70">Turn any saved deal into a price alert when the offer changes.</div>
-              </div>
-              <Badge color="amber" className="text-black">AI recommends</Badge>
-            </div>
-            <button className="btn-ghost mt-3">Create alert from selection</button>
-          </Purple>
-        </div>
+        {msg && <div className="text-xs text-amber-400 mt-2">{msg}</div>}
       </Card>
 
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between mb-3">
-          <div className="font-semibold">Your Saved Deals</div>
-          <div className="text-xs text-slate-400">Showing 6</div>
+          <div className="font-semibold">Your Wishlist</div>
+          <div className="text-xs text-slate-400">{loading ? '—' : `${items.length} items`}</div>
         </div>
         <div className="grid grid-cols-12 text-sm text-slate-300 px-3 py-2">
-          <div className="col-span-3">Product</div>
-          <div className="col-span-2">Saved Price</div>
-          <div className="col-span-3">Current Best</div>
-          <div className="col-span-2">Savings</div>
+          <div className="col-span-5">Product</div>
+          <div className="col-span-3">Saved Price</div>
+          <div className="col-span-2">Current Best</div>
           <div className="col-span-2 text-right">Actions</div>
         </div>
         <div className="divide-y divide-slate-800">
-          {deals.map(d => (
-            <div key={d.p} className="grid grid-cols-12 items-center px-3 py-3">
-              <div className="col-span-3 flex items-center gap-2 min-w-0">
-                <Badge color="brand" className="text-white max-w-[200px] sm:max-w-[300px] truncate">{d.p}</Badge>
-                <Badge color="outline">{d.tag}</Badge>
+          {items.map(d => (
+            <div key={d._id} className="grid grid-cols-12 items-center px-3 py-3">
+              <div className="col-span-5 min-w-0">
+                <Badge color="brand" className="text-white max-w-[420px] truncate">{d.productName}</Badge>
               </div>
-              <div className="col-span-2"><Badge color="brand" className="text-white">{d.saved}</Badge></div>
-              <div className="col-span-3 min-w-0"><Badge color="brand" className="text-white max-w-[260px] sm:max-w-[380px] truncate">{d.best}</Badge></div>
-              <div className="col-span-2 flex items-center gap-2">
-                <Badge color={d.delta==='Drop' ? 'amber' : d.delta==='Better' ? 'green' : 'outline'}>
-                  {d.delta}
-                </Badge>
-                <Badge color="outline">{d.diff}</Badge>
+              <div className="col-span-3"><Badge color="brand" className="text-white">{typeof d.savedPrice==='number' ? `₹${d.savedPrice.toLocaleString('en-IN')}` : '—'}</Badge></div>
+              <div className="col-span-2">
+                {typeof d.bestPrice==='number' ? <a href={d.bestLink||'#'} target="_blank" rel="noreferrer"><Badge color="brand" className="text-white">₹{d.bestPrice.toLocaleString('en-IN')}</Badge></a> : <Badge color="outline">—</Badge>}
               </div>
-              <div className="col-span-2 flex justify-end gap-1 whitespace-nowrap">
-                <button className="btn-ghost text-xs shrink-0 px-3">Open</button>
-                <button className="btn-ghost text-xs shrink-0 px-3">Create alert</button>
+              <div className="col-span-2 flex justify-end gap-2">
+                <button className="btn-ghost text-xs" onClick={()=>removeDeal(d._id)}>Delete</button>
               </div>
             </div>
           ))}
-        </div>
-        <div className="flex items-center justify-end gap-2 mt-3">
-          <button className="btn-ghost">Prev</button>
-          <Badge color="outline">Page 1 of 2</Badge>
-          <button className="btn-ghost">Next</button>
+          {!items.length && !loading && (
+            <div className="px-3 py-6 text-sm text-slate-400">No items yet. Add products to your wishlist above.</div>
+          )}
         </div>
       </Card>
-    </>
+    </main>
   )
 }

@@ -1,18 +1,44 @@
+import { useEffect, useState } from 'react'
+import { api } from '../lib/api'
 import Badge from '../components/Badge'
 import { Card, Title } from '../components/Section'
 
-const rows = [
-  {q:'iPhone 15 Pro 256GB', price:'₹1,049', source:'Apple Store', trend:'Drop'},
-  {q:'Samsung Galaxy S24 Ultra', price:'₹1,199', source:'Amazon', trend:'Rise'},
-  {q:'MacBook Air M3', price:'₹949', source:'BestBuy', trend:'Drop'},
-  {q:'Sony WH-1000XM5', price:'₹299', source:'Walmart', trend:'Drop'},
-]
-
 export default function RecentSearches(){
+  const [rows, setRows] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  async function load(){
+    setLoading(true)
+    try{
+      const { data } = await api.get('/user/recent-searches')
+      const mapped = data.map(r => ({
+        id: r._id,
+        q: r.query,
+        price: typeof r.bestPrice === 'number' ? `₹${r.bestPrice.toLocaleString('en-IN')}` : '—',
+        source: r.bestSite || '—',
+        link: r.bestLink || null,
+        trend: '—'
+      }))
+      setRows(mapped)
+    }catch{
+      setRows([])
+    }finally{
+      setLoading(false)
+    }
+  }
+
+  useEffect(()=>{ load() }, [])
+
+  async function rerun(q){
+    try{
+      await api.post('/search/compare', { query: q })
+      await load()
+    }catch{}
+  }
   return (
     <>
       <Card className="overflow-hidden">
-        <Title right={<div className="flex gap-2"><Badge color="outline">Newest</Badge><Badge color="outline">Last 30 days</Badge></div>}>Recent Searches</Title>
+        <Title right={<div className="flex gap-2"><Badge color="outline">{loading?'Loading…':'Newest'}</Badge><Badge color="outline">Last 30 days</Badge></div>}>Recent Searches</Title>
         <div className="mt-4">
           <div className="grid grid-cols-12 items-center text-sm text-slate-300 px-3 py-2">
             <div className="col-span-4">Query</div>
@@ -28,10 +54,12 @@ export default function RecentSearches(){
                   <Badge color="brand">{r.q}</Badge>
                 </div>
                 <div className="col-span-2"><Badge color="green">{r.price}</Badge></div>
-                <div className="col-span-3"><Badge color="brand">{r.source}</Badge></div>
+                <div className="col-span-3">
+                  {r.link ? <a href={r.link} target="_blank" rel="noreferrer" className="underline"><Badge color="brand">{r.source}</Badge></a> : <Badge color="brand">{r.source}</Badge>}
+                </div>
                 <div className="col-span-3 flex justify-end gap-2 whitespace-nowrap">
                   <Badge color="amber">{r.trend}</Badge>
-                  <button className="btn-ghost text-xs shrink-0">Re-run</button>
+                  <button className="btn-ghost text-xs shrink-0" onClick={()=>rerun(r.q)}>Re-run</button>
                   <button className="btn-ghost text-xs shrink-0">Alert</button>
                 </div>
               </div>

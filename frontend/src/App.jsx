@@ -1,4 +1,4 @@
-import { Routes, Route, NavLink, useLocation } from 'react-router-dom'
+import { Routes, Route, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { LogIn, UserPlus } from 'lucide-react'
 import Home from './pages/Home'
 import Dashboard from './pages/Dashboard'
@@ -14,9 +14,27 @@ import PriceAlerts from './pages/PriceAlerts'
 import SettingsAppearance from './pages/SettingsAppearance'
 import SettingsNotifications from './pages/SettingsNotifications'
 import SettingsAccountEdit from './pages/SettingsAccountEdit'
+import { getUser, logout as doLogout } from './lib/auth'
+import { useEffect, useState } from 'react'
 
 function Navbar() {
   const location = useLocation()
+  const navigate = useNavigate()
+  const [user, setUser] = useState(getUser())
+
+  useEffect(() => {
+    // update on route change or cross-tab login
+    const onStorage = (e) => { if(e.key === 'auth_user' || e.key === 'auth_token') setUser(getUser()) }
+    window.addEventListener('storage', onStorage)
+    setUser(getUser())
+    return () => window.removeEventListener('storage', onStorage)
+  }, [location.pathname])
+
+  function onLogout(){
+    doLogout()
+    setUser(null)
+    navigate('/login')
+  }
   return (
     <header className="sticky top-0 z-40 border-b border-slate-800 bg-slate-900/70 backdrop-blur">
       <div className="container-page h-14 flex items-center justify-between">
@@ -28,8 +46,18 @@ function Navbar() {
           {location.pathname !== '/panel/recent' && (
             <NavLink to="/panel/recent" className="btn-ghost text-xs sm:text-sm">Dashboard</NavLink>
           )}
-          <NavLink to="/login" className="btn-ghost"><LogIn className="h-4 w-4"/>Login</NavLink>
-          <NavLink to="/signup" className="btn-primary"><UserPlus className="h-4 w-4"/>Sign up</NavLink>
+          {user ? (
+            <>
+              <span className="hidden sm:inline text-xs text-slate-400">Logged in</span>
+              <span className="px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-xs">{user.name}</span>
+              <button className="btn-ghost" onClick={onLogout}>Logout</button>
+            </>
+          ) : (
+            <>
+              <NavLink to="/login" className="btn-ghost"><LogIn className="h-4 w-4"/>Login</NavLink>
+              <NavLink to="/signup" className="btn-primary"><UserPlus className="h-4 w-4"/>Sign up</NavLink>
+            </>
+          )}
         </div>
       </div>
     </header>

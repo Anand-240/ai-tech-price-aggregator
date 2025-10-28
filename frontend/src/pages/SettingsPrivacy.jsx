@@ -1,8 +1,17 @@
+import { useEffect, useState } from 'react'
+import { getSetting, setSetting } from '../lib/settings'
 import Toggle from '../components/Toggle'
 import Badge from '../components/Badge'
 import { Card, Title, Purple } from '../components/Section'
 
 export default function SettingsPrivacy(){
+  const [searchHistory, setSearchHistory] = useState(getSetting('privacy_searchHistory', true))
+  const [aiTraining, setAiTraining] = useState(getSetting('privacy_aiTraining', false))
+  const [locationDeals, setLocationDeals] = useState(getSetting('privacy_locationDeals', true))
+
+  useEffect(()=>{ setSetting('privacy_searchHistory', searchHistory) }, [searchHistory])
+  useEffect(()=>{ setSetting('privacy_aiTraining', aiTraining) }, [aiTraining])
+  useEffect(()=>{ setSetting('privacy_locationDeals', locationDeals) }, [locationDeals])
   return (
     <>
       <Card>
@@ -22,21 +31,21 @@ export default function SettingsPrivacy(){
                 <div className="font-medium">Search history</div>
                 <div className="text-xs text-white/70">Save product searches to improve suggestions</div>
               </div>
-              <Toggle checked />
+              <Toggle checked={searchHistory} onChange={setSearchHistory} />
             </div>
             <div className="flex items-center justify-between">
               <div>
                 <div className="font-medium">AI training</div>
                 <div className="text-xs text-white/70">Allow anonymized usage to train models</div>
               </div>
-              <Toggle />
+              <Toggle checked={aiTraining} onChange={setAiTraining} />
             </div>
             <div className="flex items-center justify-between">
               <div>
                 <div className="font-medium">Location-based deals</div>
                 <div className="text-xs text-white/70">Use region to surface nearby prices</div>
               </div>
-              <Toggle checked />
+              <Toggle checked={locationDeals} onChange={setLocationDeals} />
             </div>
           </Purple>
           <Purple className="p-4 space-y-3">

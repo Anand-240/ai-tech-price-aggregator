@@ -1,15 +1,71 @@
+import { useEffect, useState } from 'react'
+import { api } from '../lib/api'
 import Badge from '../components/Badge'
 import { Card, Title, Purple } from '../components/Section'
 
-const alerts = [
-  {p:'iPhone 15 Pro 256GB', target:'$1,000', best:'$1,049 (Apple)', trend:'Drop', status:'Active'},
-  {p:'Samsung Galaxy S24 Ultra', target:'$1,150', best:'$1,199 (Amazon)', trend:'Rise', status:'Active'},
-  {p:'MacBook Air M3', target:'$899', best:'$949 (BestBuy)', trend:'Drop', status:'Paused'},
-  {p:'Sony WH-1000XM5', target:'$279', best:'$299 (Walmart)', trend:'Drop', status:'Active'},
-  {p:'iPad Air (M2)', target:'$529', best:'$549 (Target)', trend:'Stable', status:'Active'},
-]
-
 export default function PriceAlerts(){
+  const [list, setList] = useState([])
+  const [loadingList, setLoadingList] = useState(true)
+  const [product, setProduct] = useState('')
+  const [target, setTarget] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState('')
+
+  async function loadAlerts(){
+    setLoadingList(true)
+    try{
+      const { data } = await api.get('/user/dashboard-data')
+      const alerts = (data.alerts || []).map(a => ({
+        id: a._id,
+        p: a.productName,
+        target: `₹${Number(a.targetPrice).toLocaleString('en-IN')}`,
+        best: typeof a.lastBestPrice === 'number' ? `₹${a.lastBestPrice.toLocaleString('en-IN')}` : '—',
+        trend: (a.trend||'stable').replace(/^./, c=>c.toUpperCase()),
+        status: a.status || 'Active',
+        lastLink: a.lastBestLink || null
+      }))
+      setList(alerts)
+    }catch(e){
+      setList([])
+    }finally{
+      setLoadingList(false)
+    }
+  }
+
+  useEffect(() => { loadAlerts() }, [])
+
+  async function rerun(id){
+    await api.post(`/user/alerts/${id}/rerun`)
+    await loadAlerts()
+  }
+
+  async function toggleStatus(id, current){
+    const next = current === 'Active' ? 'Paused' : 'Active'
+    await api.patch(`/user/alerts/${id}/status`, { status: next })
+    await loadAlerts()
+  }
+
+  async function removeAlert(id){
+    await api.delete(`/user/alerts/${id}`)
+    await loadAlerts()
+  }
+
+  async function createAlert(){
+    setMsg('')
+    if(!product || !target) { setMsg('Enter product and target price'); return }
+    setSaving(true)
+    try{
+      const targetPrice = Number(String(target).replace(/[^0-9.]/g,''))
+      await api.post('/user/save-alert', { productName: product, targetPrice })
+      setMsg('Alert created')
+      setProduct('')
+      setTarget('')
+    }catch(err){
+      setMsg('Login required or server error')
+    }finally{
+      setSaving(false)
+    }
+  }
   return (
     <>
       <Card>
@@ -31,11 +87,11 @@ export default function PriceAlerts(){
           <div className="grid md:grid-cols-2 gap-3">
             <div>
               <div className="text-xs">Product</div>
-              <div className="input mt-1">e.g., iPhone 15 Pro 256GB</div>
+              <input className="input mt-1" placeholder="e.g., iPhone 15 Pro 256GB" value={product} onChange={e=>setProduct(e.target.value)} />
             </div>
             <div>
               <div className="text-xs">Target Price</div>
-              <div className="input mt-1">Enter amount</div>
+              <input className="input mt-1" placeholder="Enter amount" value={target} onChange={e=>setTarget(e.target.value)} />
             </div>
           </div>
           <div className="grid md:grid-cols-2 gap-3">
@@ -53,8 +109,9 @@ export default function PriceAlerts(){
             </div>
           </div>
           <div className="flex items-center justify-end gap-2">
-            <button className="btn-ghost">Reset</button>
-            <button className="btn-primary">Create Alert</button>
+            <div className="text-xs text-slate-400 mr-auto">{msg}</div>
+            <button className="btn-ghost" onClick={()=>{ setProduct(''); setTarget(''); setMsg('') }}>Reset</button>
+            <button className="btn-primary" onClick={createAlert} disabled={saving}>{saving ? 'Creating…' : 'Create Alert'}</button>
           </div>
         </Purple>
       </Card>
@@ -62,7 +119,7 @@ export default function PriceAlerts(){
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between mb-3">
           <div className="font-semibold">Your Alerts</div>
-          <div className="text-xs text-slate-400">Showing 5</div>
+          <div className="text-xs text-slate-400">{loadingList ? 'Loading…' : `Showing ${list.length}`}</div>
         </div>
         <div className="grid grid-cols-12 text-sm text-slate-300 px-3 py-2">
           <div className="col-span-3">Product</div>
@@ -73,18 +130,21 @@ export default function PriceAlerts(){
           <div className="col-span-3 text-right">Actions</div>
         </div>
         <div className="divide-y divide-slate-800">
-          {alerts.map(a => (
-            <div key={a.p} className="grid grid-cols-12 items-center px-3 py-3">
+          {list.map(a => (
+            <div key={a.id} className="grid grid-cols-12 items-center px-3 py-3">
               <div className="col-span-3">
                 <Badge color="brand" className="text-white">{a.p}</Badge>
               </div>
               <div className="col-span-2"><Badge color="brand" className="text-white">{a.target}</Badge></div>
-              <div className="col-span-2"><Badge color="brand" className="text-white">{a.best}</Badge></div>
+              <div className="col-span-2">
+                {a.lastLink ? <a href={a.lastLink} target="_blank" rel="noreferrer"><Badge color="brand" className="text-white">{a.best}</Badge></a> : <Badge color="brand" className="text-white">{a.best}</Badge>}
+              </div>
               <div className="col-span-1"><Badge color={a.trend==='Drop'?'amber':a.trend==='Rise'?'amber':'outline'}>{a.trend}</Badge></div>
               <div className="col-span-1"><Badge color={a.status==='Active'?'green':'outline'}>{a.status}</Badge></div>
               <div className="col-span-3 flex justify-end gap-2 whitespace-nowrap">
-                {a.status==='Active' ? <button className="btn-ghost text-xs shrink-0">Pause</button> : <button className="btn-ghost text-xs shrink-0">Resume</button>}
-                <button className="btn-ghost text-xs shrink-0">Re-run</button>
+                {a.status==='Active' ? <button className="btn-ghost text-xs shrink-0" onClick={()=>toggleStatus(a.id, a.status)}>Pause</button> : <button className="btn-ghost text-xs shrink-0" onClick={()=>toggleStatus(a.id, a.status)}>Resume</button>}
+                <button className="btn-ghost text-xs shrink-0" onClick={()=>rerun(a.id)}>Re-run</button>
+                <button className="btn-ghost text-xs shrink-0" onClick={()=>removeAlert(a.id)}>Delete</button>
               </div>
             </div>
           ))}

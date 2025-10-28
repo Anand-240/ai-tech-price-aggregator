@@ -1,8 +1,10 @@
+import { getUser } from '../lib/auth'
 import Toggle from '../components/Toggle'
 import Badge from '../components/Badge'
 import { Card, Title, Purple } from '../components/Section'
 
 export default function SettingsAccount(){
+  const user = getUser()
   return (
     <>
       <Card>
@@ -27,11 +29,11 @@ export default function SettingsAccount(){
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <div className="text-xs">Full name</div>
-                <div className="input mt-1">Name</div>
+                <div className="input mt-1">{user?.name || 'Name'}</div>
               </div>
               <div>
                 <div className="text-xs">Email</div>
-                <div className="input mt-1">Email</div>
+                <div className="input mt-1">{user?.email || 'Email'}</div>
               </div>
             </div>
           </Purple>

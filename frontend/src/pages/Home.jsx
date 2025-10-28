@@ -1,8 +1,24 @@
+import { useEffect, useState } from 'react'
+import { api } from '../lib/api'
 import SearchBar from '../components/SearchBar'
-import Filters from '../components/Filters'
-import Chips from '../components/Chips'
+// Pruned: Filters and Chips demo components
 
 export default function Home(){
+  const [brands, setBrands] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const { data } = await api.get('/brands')
+        setBrands(data)
+      } catch {
+        setBrands([])
+      } finally {
+        setLoading(false)
+      }
+    })()
+  }, [])
   return (
     <main className="container-page py-6 space-y-6">
       <section className="text-center space-y-3">
@@ -14,14 +30,18 @@ export default function Home(){
         <p className="text-slate-400 text-sm">Search across top stores, filter details, and compare deals with transparency and trust.</p>
       </section>
       <SearchBar />
-      <Filters />
+      {/* Query-based refinements removed for now */}
       <section className="card p-4">
-        <div className="flex items-center justify-between">
-          <h3 className="font-semibold">Query based refinements</h3>
-          <button className="btn-ghost">Advanced</button>
+        <div className="flex items-center justify-between mb-2">
+          <h3 className="font-semibold">Popular retailers & brands</h3>
+          <div className="text-xs text-slate-400">{loading ? 'Loading…' : `${brands.length} sources`}</div>
         </div>
-        <div className="mt-3">
-          <Chips />
+        <div className="flex flex-wrap gap-2">
+          {brands.map(b => (
+            <a key={b._id || b.name} href={b.url} target="_blank" rel="noreferrer" className="chip hover:border-slate-600">
+              {b.name}
+            </a>
+          ))}
         </div>
       </section>
     </main>
